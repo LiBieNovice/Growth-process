@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}初始化{% endblock %}
+{% block auth_content %}
+<section class="auth-card">
+  <div class="auth-card-head">
+    <span class="eyebrow">FIRST RUN · 首次启动</span>
+    <h1>创建管理员账号</h1>
+    <p>这是全新部署的首次初始化。创建账号后即可登录并导入资产台账。</p>
+  </div>
+  <form method="post" action="{{ url_for('setup') }}" class="form-stack" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field">
+      <label for="username">管理员用户名</label>
+      <div class="input-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" stroke-linecap="round"/></svg>
+        <input id="username" name="username" type="text" value="{{ username }}" autocomplete="username" placeholder="2–32 个字符，不含空格" required autofocus>
+      </div>
+    </div>
+    <div class="field">
+      <label for="password">设置密码 <span class="label-hint">至少 8 个字符</span></label>
+      <div class="input-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+        <input id="password" name="password" type="password" autocomplete="new-password" placeholder="设置一个安全的密码" required>
+        <button type="button" class="password-toggle" data-password-toggle="#password" aria-label="显示或隐藏密码">显示</button>
+      </div>
+    </div>
+    <div class="field">
+      <label for="confirm">确认密码</label>
+      <div class="input-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+        <input id="confirm" name="confirm" type="password" autocomplete="new-password" placeholder="再次输入密码" required>
+      </div>
+    </div>
+    <button type="submit" class="btn btn-brand btn-block btn-lg">创建账号并开始使用
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m-6-6 6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+  </form>
+  <div class="auth-note">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 8v5m0 3v.1" stroke-linecap="round"/></svg>
+    <span>仅首次启动可创建管理员。请妥善保管账号密码。</span>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}批次 {{ batch.id[:8] }} · 批次记录{% endblock %}
+{% block page_title %}批次详情{% endblock %}
+{% block content %}
+<a class="back-link" href="{{ url_for('batch_list') }}">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5m6-6-6 6 6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  返回批次记录
+</a>
+
+<section class="card batch-hero">
+  <div class="batch-hero-top">
+    <div>
+      <div class="batch-title-row">
+        <span class="eyebrow">BATCH #{{ batch.id[:8] }}</span>
+        {% if batch.status == 'applied' %}<span class="badge badge-green"><i></i>已执行</span>{% else %}<span class="badge badge-blue"><i></i>预览中 · 尚未改名</span>{% endif %}
+      </div>
+      <h1>{% if batch.status == 'applied' %}此批次已完成改名{% else %}请核对改名预览{% endif %}</h1>
+      <p class="batch-meta">创建于 <span class="mono">{{ batch.created_at }}</span>{% if batch.applied_at %} · 执行于 <span class="mono">{{ batch.applied_at }}</span>{% endif %} · 映射：<span class="mono">{{ batch.code_source }}</span> → <span class="mono">{{ batch.sn_source }}</span></p>
+    </div>
+    <div class="page-actions batch-actions">
+      <a class="btn btn-outline" href="{{ url_for('batch_report', batch_id=batch.id) }}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h8l4 4v14H6V3Z" stroke-linejoin="round"/><path d="M14 3v4h4M9 12h6m-6 3h6" stroke-linecap="round"/></svg>
+        CSV 报告
+      </a>
+      <a class="btn btn-outline" href="{{ url_for('batch_zip', batch_id=batch.id) }}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4v11m0 0 4-4m-4 4-4-4" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 19h14" stroke-linecap="round"/></svg>
+        下载图片包 ZIP
+      </a>
+      {% if batch.status == 'preview' %}
+      <form method="post" action="{{ url_for('batch_plan', batch_id=batch.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-outline" title="重新读取台账和图片，刷新预览结果">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M20 11a8 8 0 1 0-2.3 6M20 5v6h-6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          刷新预览
+        </button>
+      </form>
+      <form method="post" action="{{ url_for('batch_apply', batch_id=batch.id) }}" data-confirm="将按预览结果重命名 {{ counts.ready }} 张图片。此操作不会覆盖已有文件，但改名后不能在本批次中撤销。确定继续执行吗？">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-brand btn-lg" {% if counts.ready == 0 %}disabled{% endif %}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m-6-6 6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          执行改名（{{ counts.ready }} 张）
+        </button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if batch.status == 'preview' %}
+  <div class="mode-banner {% if counts.conflicts %}amber{% else %}blue{% endif %}">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 5 6v6c0 4.2 2.9 7.5 7 9 4.1-1.5 7-4.8 7-9V6l-7-3Z" stroke-linejoin="round"/><path d="m9 12 2 2 4-4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div>
+      <strong>当前为预览模式，没有修改任何文件名。</strong>
+      <span>{% if counts.ready %}确认列表无误后点击「执行改名」。{% else %}当前没有可改名的图片，请根据下方说明处理异常后刷新预览。{% endif %}{% if counts.conflicts %} 有 {{ counts.conflicts }} 张图片存在命名冲突，不会被执行。{% endif %}</span>
+    </div>
+  </div>
+  {% else %}
+  <div class="mode-banner green">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.7 2.7L16 9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><strong>批次已执行完成。</strong><span>成功改名 {{ counts.renamed }} 张。{% if counts.apply_errors %}另有 {{ counts.apply_errors }} 张在执行阶段失败，请查看列表说明。{% endif %}可下载 ZIP 获取改名后的图片，或下载 CSV 报告留档。</span></div>
+  </div>
+  {% endif %}
+
+  <div class="batch-stats">
+    <div class="bstat total"><span>图片总数</span><strong>{{ counts.total }}</strong></div>
+    <div class="bstat blue"><span>{% if batch.status == 'applied' %}已改名{% else %}待改名{% endif %}</span><strong>{{ counts.renamed if batch.status == 'applied' else counts.ready }}</strong></div>
+    <div class="bstat gray"><span>忽略同名</span><strong>{{ counts.skipped }}</strong></div>
+    <div class="bstat amber"><span>未匹配台账</span><strong>{{ counts.unmatched }}</strong></div>
+    <div class="bstat amber"><span>无二维码</span><strong>{{ counts.no_qr }}</strong></div>
+    <div class="bstat red"><span>命名冲突</span><strong>{{ counts.conflicts }}</strong></div>
+    <div class="bstat red"><span>SN 无效 / 读取异常</span><strong>{{ counts.invalid_sn + counts.errors }}</strong></div>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-head card-head-padded">
+    <div><span class="eyebrow">DETAILS</span><h2>图片处理明细</h2></div>
+    <div class="legend">
+      {% for key, label in status_labels.items() %}{% if counts.by_status[key] %}<span><i class="dot dot-{{ key }}"></i>{{ label }} {{ counts.by_status[key] }}</span>{% endif %}{% endfor %}
+    </div>
+  </div>
+  {% if items %}
+  <div class="table-wrap">
+    <table class="data-table items-table">
+      <thead><tr><th>#</th><th>原文件名</th><th>识别到的二维码内容</th><th>匹配 SN</th><th>目标文件名</th><th>状态</th><th>说明</th></tr></thead>
+      <tbody>
+      {% for item in items %}
+        <tr>
+          <td class="mono muted">{{ loop.index }}</td>
+          <td><div class="filename-cell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><path d="m4 17 5-4.5 3.5 3 3-2.5L20 17" stroke-linejoin="round"/></svg><span title="{{ item.current_name }}">{{ item.current_name }}</span></div><small class="cell-sub">{{ item.file_size|filesize }} · {{ item.extension }}</small></td>
+          <td>{% if item.qr_text %}<span class="code-text mono" title="{{ item.qr_text }}">{{ item.qr_text }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+          <td>{% if item.sn %}<span class="sn-chip mono">{{ item.sn }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+          <td>{% if item.new_name %}<span class="target-name mono" title="{{ item.new_name }}">{{ item.new_name }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+          <td><span class="item-status status-{{ item.status }}"><i></i>{{ status_labels.get(item.status, item.status) }}</span></td>
+          <td class="message-cell">{{ item.message or '—' }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty"><h3>该批次没有图片</h3></div>
+  {% endif %}
+</section>
+
+<div class="batch-footer-actions">
+  <form method="post" action="{{ url_for('batch_delete', batch_id=batch.id) }}" data-confirm="确定删除该批次及其暂存/改名后的图片吗？此操作会永久删除批次目录中的图片副本，不影响您上传前电脑里的原始图片。{% if batch.status == 'applied' %}（该批次已执行改名）{% endif %}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="btn btn-danger-outline btn-sm">删除此批次</button>
+  </form>
+  <span>批次编号：<span class="mono">{{ batch.id }}</span></span>
+</div>
+{% endblock %}

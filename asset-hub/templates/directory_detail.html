@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}目录改名任务 {{ task.id[:8] }}{% endblock %}
+{% block page_title %}本地目录改名{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="eyebrow">DIRECTORY TASK · {{ task.id }}</span>
+    <h1>
+      目录改名任务 #{{ task.id[:8] }}
+      <span class="badge detail-status {% if task.status == 'applied' %}badge-green{% elif task.status == 'preview' %}badge-blue{% elif task.status in ('blocked','failed') %}badge-red{% else %}badge-amber{% endif %}"><i></i>{{ task_status[task.status] }}</span>
+    </h1>
+    <p class="page-desc">{{ mode_labels[task.mode] }} · {{ '自动方案触发' if task.trigger_source == 'auto' else '手动创建' }}{% if task.plan_name %} · 方案「{{ task.plan_name }}」{% endif %}</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-outline" href="{{ url_for('directory_list') }}">返回本地目录</a>
+    <a class="btn btn-outline" href="{{ url_for('directory_report', task_id=task.id) }}">下载逐项报告 CSV</a>
+  </div>
+</div>
+
+{% if task.error %}
+<div class="notice amber dir-notice dir-task-error"><strong>任务说明：</strong>{{ task.error }}</div>
+{% endif %}
+
+{% if task.status == 'preview' %}
+<section class="card card-pad dir-action-card">
+  <div>
+    <h2>{% if task.mode == 'copy' %}确认复制并改名{% else %}确认原地改名{% endif %}</h2>
+    <p class="dir-help">{% if task.mode == 'copy' %}执行前会重新扫描目录和目标位置。只有校验通过且无冲突时才会开始，源目录与源图片不会被改动。{% else %}执行时只会修改通过校验图片的文件名，不改变图片内容。有冲突或非法命名时整批拒绝；成功后可在本页撤销。{% endif %}</p>
+  </div>
+  <div class="dir-actions">
+    <form method="post" action="{{ url_for('directory_refresh', task_id=task.id) }}" data-busy-form>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-outline" data-busy-btn><span data-busy-text>刷新预览</span></button>
+    </form>
+    <form method="post" action="{{ url_for('directory_apply', task_id=task.id) }}" data-busy-form data-confirm="{% if task.mode == 'copy' %}确定按预览复制并在目标目录生成新文件名吗？源目录不会被改动。{% else %}确定原地修改通过校验图片的文件名吗？将不会改变图片内容；有冲突或非法命名时整批拒绝。{% endif %}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-brand" data-busy-btn {% if counts.ready == 0 %}disabled{% endif %}><span data-busy-text>{% if task.mode == 'copy' %}开始复制并改名{% else %}开始原地改名{% endif %}</span></button>
+    </form>
+  </div>
+</section>
+{% endif %}
+
+{% if task.mode == 'inplace' and task.status in ('applied', 'partial') and counts.renamed > 0 %}
+<section class="card card-pad dir-action-card dir-action-undo">
+  <div>
+    <h2>撤销此次原地改名</h2>
+    <p class="dir-help">将把本次成功改名的图片恢复到原文件名。如果原文件名已被新文件占用，或当前文件已不是本次改名的结果，该项不会被覆盖，撤销结果会逐项记录。</p>
+  </div>
+  <form method="post" action="{{ url_for('directory_undo', task_id=task.id) }}" data-confirm="确定撤销此次原地改名，把本次成功改名的图片恢复为原文件名吗？不会覆盖任何后来新建的同名文件。" data-busy-form>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="btn btn-outline" data-busy-btn><span data-busy-text>撤销原地改名</span></button>
+  </form>
+</section>
+{% endif %}
+
+{% if task.mode == 'copy' and task.status in ('applied', 'partial') %}
+<div class="notice dir-notice">复制模式只在目标目录生成副本，源目录保持不变。复制任务不提供撤销：如目标只是临时目录，请核对后自行在文件管理器中清理。</div>
+{% endif %}
+
+<div class="dir-summary-grid">
+  <div class="card dir-stat"><span>扫描图片</span><strong>{{ counts.total }}</strong><small>所有发现的图片文件</small></div>
+  <div class="card dir-stat"><span>{% if task.mode == 'copy' %}已复制并改名{% else %}已原地改名{% endif %}</span><strong>{{ counts.copied if task.mode == 'copy' else counts.renamed }}</strong><small>图片内容保持不变</small></div>
+  <div class="card dir-stat"><span>待确认 / 已恢复</span><strong>{{ counts.ready + counts.restored }}</strong><small>待处理 {{ counts.ready }} · 已撤销 {{ counts.restored }}</small></div>
+  <div class="card dir-stat"><span>命名冲突</span><strong>{{ counts.conflicts }}</strong><small>绝不覆盖已有文件</small></div>
+  <div class="card dir-stat"><span>未匹配 / 无码</span><strong>{{ counts.unmatched + counts.no_qr }}</strong><small>未匹配 {{ counts.unmatched }} · 无码 {{ counts.no_qr }}</small></div>
+  <div class="card dir-stat"><span>无效命名 / 异常</span><strong>{{ counts.invalid_sn + counts.errors }}</strong><small>无效名 {{ counts.invalid_sn }} · 读取或执行异常 {{ counts.errors }}</small></div>
+</div>
+
+<section class="card card-pad">
+  <div class="card-head"><div><span class="eyebrow">TASK DETAILS</span><h2>任务配置与时间</h2></div></div>
+  <dl class="dir-meta-grid">
+    <div><dt>源目录</dt><dd class="mono">{{ task.source_dir }}</dd></div>
+    <div><dt>目标目录</dt><dd class="mono">{{ task.output_dir if task.mode == 'copy' else '与源目录相同（原地改名）' }}</dd></div>
+    <div><dt>包含子文件夹</dt><dd>{{ '是' if task.recursive else '否' }}</dd></div>
+    <div><dt>保留目录结构</dt><dd>{{ '是' if task.mode == 'copy' and task.preserve_structure else '不适用 / 原地目录不变' }}</dd></div>
+    <div><dt>匹配来源</dt><dd>{% if task.mapping_source == 'workbook' %}临时匹配表「{{ task.workbook_name }}」{% else %}已导入的资产台账{% endif %}</dd></div>
+    <div><dt>二维码值匹配列</dt><dd>{{ task.match_col }}</dd></div>
+    <div><dt>生成文件名的列</dt><dd>{{ task.name_col }}</dd></div>
+    <div><dt>命名模板</dt><dd class="mono">{{ task.name_template }}</dd></div>
+    <div><dt>创建时间</dt><dd class="mono">{{ task.created_at }}</dd></div>
+    <div><dt>执行时间</dt><dd class="mono">{{ task.executed_at or '尚未执行' }}</dd></div>
+    <div><dt>撤销时间</dt><dd class="mono">{{ task.undone_at or '未撤销' }}</dd></div>
+    <div><dt>耗时</dt><dd>{{ (task.duration_ms ~ ' 毫秒') if task.duration_ms is not none else '—' }}</dd></div>
+  </dl>
+</section>
+
+<section class="card">
+  <div class="card-head card-pad dir-history-head"><div><span class="eyebrow">ITEMIZED PREVIEW &amp; RESULT</span><h2>逐项改名结果</h2></div><span class="dir-safe-note">共 {{ items|length }} 项；预览状态不会改动文件</span></div>
+  {% if items %}
+  <div class="table-wrap">
+    <table class="data-table dir-items-table">
+      <thead><tr><th>#</th><th>源图片（相对路径）</th><th>二维码识别值</th><th>匹配列的值</th><th>命名列的值</th><th>目标文件名</th><th>状态</th><th>原因 / 说明</th></tr></thead>
+      <tbody>
+      {% for it in items %}
+        <tr>
+          <td class="mono">{{ it.seq }}</td>
+          <td><span class="mono dir-cell-wrap">{{ it.source_rel }}</span>{% if it.file_size %}<small class="cell-sub">{{ it.file_size }} 字节</small>{% endif %}</td>
+          <td><span class="mono dir-cell-wrap">{{ it.qr_text or '—' }}</span></td>
+          <td><span class="dir-cell-wrap">{{ it.match_value or '—' }}</span></td>
+          <td><span class="dir-cell-wrap">{{ it.name_value or '—' }}</span></td>
+          <td><span class="mono dir-cell-wrap">{{ it.target_name or '—' }}</span></td>
+          <td><span class="badge {% if it.status in ('copied','renamed','restored','already_named') %}badge-green{% elif it.status in ('conflict','invalid_sn','error','apply_error') %}badge-red{% elif it.status == 'ready' %}badge-blue{% else %}badge-amber{% endif %}"><i></i>{{ item_status.get(it.status, it.status) }}</span></td>
+          <td><span class="dir-cell-wrap">{{ it.message or '—' }}</span></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty"><h3>目录中没有发现可处理的图片</h3><p>支持 .jpg、.jpeg、.png；请核对源目录与“包含子文件夹”选项。</p></div>
+  {% endif %}
+</section>
+{% endblock %}

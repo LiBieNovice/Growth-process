@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block title %}{% if asset %}编辑 {{ asset.asset_code }}{% else %}新增资产{% endif %} · 资产台账{% endblock %}
+{% block page_title %}{% if asset %}编辑资产{% else %}新增资产{% endif %}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="eyebrow">ASSET FORM</span>
+    <h1>{% if asset %}编辑资产信息{% else %}新增一件资产{% endif %}</h1>
+    <p class="page-desc">{% if asset %}正在编辑 <strong class="mono">{{ asset.asset_code }}</strong>，保存后会同步更新资产台账与改名映射。{% else %}填写核心资产信息，带 <span class="req">*</span> 的为必填项。{% endif %}</p>
+  </div>
+</div>
+
+<form method="post" action="{% if asset %}{{ url_for('asset_edit', asset_id=asset.id) }}{% else %}{{ url_for('asset_new') }}{% endif %}" class="asset-form" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+  <div class="sn-callout form-callout">
+    <span class="sn-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 8v5m0 3v.1" stroke-linecap="round"/></svg></span>
+    <div><strong>SN 同时用于二维码图片改名</strong><span>资产编码对应图片二维码内容，设备序列号 / 改名 SN 决定新的文件名。修改 SN 会立即影响后续上传图片的改名预览，不会重命名已经执行过的批次。</span></div>
+  </div>
+
+  <section class="card card-pad">
+    <div class="form-section-head"><span class="section-num">01</span><div><h2>设备身份</h2><p>用于识别一件资产及其对应关系</p></div></div>
+    <div class="form-grid">
+      <div class="field">
+        <label for="asset_code">资产编码 <span class="req">*</span></label>
+        <input id="asset_code" name="asset_code" type="text" value="{{ data.asset_code }}" maxlength="120" placeholder="例如 ZL261200194" required class="mono-input">
+        <span class="field-hint">必须唯一，并等于设备图片中二维码的内容。</span>
+      </div>
+      <div class="field">
+        <label for="sn">设备序列号 / 改名 SN <span class="req">*</span></label>
+        <input id="sn" name="sn" type="text" value="{{ data.sn }}" maxlength="200" placeholder="例如 AP2111261000272" required class="mono-input">
+        <span class="field-hint">不能含 <span class="mono">&lt; &gt; : " / \ | ? *</span> 等文件名非法字符。</span>
+      </div>
+      <div class="field">
+        <label for="category">资产分类</label>
+        <input id="category" name="category" type="text" value="{{ data.category }}" list="category-options" placeholder="例如 租赁设备 / 电子设备">
+        <datalist id="category-options"><option value="租赁设备"><option value="电子设备"><option value="办公设备"><option value="网络设备"></datalist>
+      </div>
+      <div class="field">
+        <label for="name">资产名称</label>
+        <input id="name" name="name" type="text" value="{{ data.name }}" placeholder="例如 主机 / 笔记本电脑">
+      </div>
+      <div class="field">
+        <label for="brand">品牌</label>
+        <input id="brand" name="brand" type="text" value="{{ data.brand }}" placeholder="例如 联想 / 华硕">
+      </div>
+      <div class="field">
+        <label for="model">规格型号</label>
+        <input id="model" name="model" type="text" value="{{ data.model }}" placeholder="例如 ThinkPad E14">
+      </div>
+      <div class="field">
+        <label for="status">资产状态</label>
+        <div class="select-wrap full"><select id="status" name="status">
+          <option value="">请选择状态</option>
+          {% for opt in ['在用','闲置','维修中','已归还','报废'] %}<option value="{{ opt }}" {% if data.status == opt %}selected{% endif %}>{{ opt }}</option>{% endfor %}
+        </select></div>
+      </div>
+      <div class="field">
+        <label for="quantity">数量</label>
+        <input id="quantity" name="quantity" type="number" min="0" step="0.01" value="{{ data.quantity }}" placeholder="1">
+      </div>
+      <div class="field span-2">
+        <label for="config">配置</label>
+        <textarea id="config" name="config" rows="3" placeholder="例如 CPU / 内存 / 硬盘等配置信息">{{ data.config }}</textarea>
+      </div>
+    </div>
+  </section>
+
+  <section class="card card-pad">
+    <div class="form-section-head"><span class="section-num">02</span><div><h2>使用与归属</h2><p>记录谁在使用、存放在哪里以及取得信息</p></div></div>
+    <div class="form-grid">
+      <div class="field">
+        <label for="holder">使用人</label>
+        <input id="holder" name="holder" type="text" value="{{ data.holder }}" placeholder="使用人姓名">
+      </div>
+      <div class="field">
+        <label for="employee_no">员工编号</label>
+        <input id="employee_no" name="employee_no" type="text" value="{{ data.employee_no }}" placeholder="例如 H057311">
+      </div>
+      <div class="field">
+        <label for="department">使用部门</label>
+        <input id="department" name="department" type="text" value="{{ data.department }}" placeholder="部门名称">
+      </div>
+      <div class="field">
+        <label for="location">存放位置</label>
+        <input id="location" name="location" type="text" value="{{ data.location }}" placeholder="例如 工位 / 机房">
+      </div>
+      <div class="field">
+        <label for="acquisition_method">取得方式</label>
+        <div class="select-wrap full"><select id="acquisition_method" name="acquisition_method">
+          <option value="">请选择取得方式</option>
+          {% for opt in ['购入','租赁','其他'] %}<option value="{{ opt }}" {% if data.acquisition_method == opt %}selected{% endif %}>{{ opt }}</option>{% endfor %}
+        </select></div>
+      </div>
+      <div class="field">
+        <label for="acquire_date">取得日期</label>
+        <input id="acquire_date" name="acquire_date" type="date" value="{{ data.acquire_date }}">
+      </div>
+      <div class="field">
+        <label for="lease_start">租赁起始日期</label>
+        <input id="lease_start" name="lease_start" type="date" value="{{ data.lease_start }}">
+      </div>
+      <div class="field">
+        <label for="lease_end">租赁到期日期</label>
+        <input id="lease_end" name="lease_end" type="date" value="{{ data.lease_end }}">
+      </div>
+      <div class="field">
+        <label for="supplier">供应商</label>
+        <input id="supplier" name="supplier" type="text" value="{{ data.supplier }}" placeholder="供应商名称">
+      </div>
+      <div class="field">
+        <label for="purchase_order">采购单号</label>
+        <input id="purchase_order" name="purchase_order" type="text" value="{{ data.purchase_order }}" placeholder="采购单号 / 租赁单号">
+      </div>
+      <div class="field span-2">
+        <label for="notes">备注</label>
+        <textarea id="notes" name="notes" rows="2" placeholder="其他需要说明的信息">{{ data.notes }}</textarea>
+      </div>
+    </div>
+  </section>
+
+  <div class="form-footer">
+    <a class="btn btn-ghost" href="{% if asset %}{{ url_for('asset_detail', asset_id=asset.id) }}{% else %}{{ url_for('assets_list') }}{% endif %}">取消</a>
+    <button type="submit" class="btn btn-brand btn-lg">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12 4.5 4.5L19 7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      {% if asset %}保存修改{% else %}新增资产{% endif %}
+    </button>
+  </div>
+</form>
+{% endblock %}

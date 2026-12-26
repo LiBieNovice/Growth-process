@@ -1,0 +1,25 @@
+{
+  "doc_url": "",
+  "sheet_name": "",
+  "download_dir": "",
+  "download_filename": "入职名单_auto.xlsx",
+  "local_config": "local_config.json",
+  "profile_dir": "browser_profile",
+  "browser_channel": "msedge",
+  "browser_executable": "",
+  "headless": true,
+  "login_timeout_seconds": 300,
+  "page_ready_timeout_seconds": 90,
+  "download_timeout_seconds": 120,
+  "local_monitor_timeout_seconds": 180,
+  "allow_local_test_url": false,
+  "menu": {
+    "main_menu": "^菜单$|^Menu$",
+    "sheet_menu": "^表格$|^文件$|^Sheet$|^File$",
+    "more": "更多|更多操作|More|…|\\.\\.\\.",
+    "download_as": "下载为|Download as",
+    "table_download_as": "表格下载为|Table download as",
+    "current_sheet_download_as": "当前工作表下载为|Current worksheet download as",
+    "excel": "本地\\s*Excel|Local\\s+Excel|\\.xlsx"
+  }
+}

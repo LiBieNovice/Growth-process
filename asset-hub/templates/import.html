@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}数据导入{% endblock %}
+{% block page_title %}数据导入{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="eyebrow">EXCEL IMPORT</span>
+    <h1>导入资产台账</h1>
+    <p class="page-desc">直接导入 <span class="mono">.xlsx</span> 工作簿。《名下资产》导出表和常见设备登记表均可导入；程序保留全部原始字段，并自动识别资产编码与改名用的 SN 列。</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-outline" href="{{ url_for('rename_upload') }}">上传二维码图片</a>
+  </div>
+</div>
+
+<div class="import-layout">
+  <section class="card card-pad">
+    <form method="post" action="{{ url_for('import_page') }}" enctype="multipart/form-data" class="form-stack" id="import-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-section-head no-border"><span class="section-num">01</span><div><h2>选择工作簿</h2><p>仅支持 .xlsx 文件，最大 200 MB</p></div></div>
+      <label class="dropzone" data-dropzone for="workbook">
+        <input id="workbook" name="workbook" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required data-file-input>
+        <span class="dropzone-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15" stroke-linecap="round"/></svg></span>
+        <strong data-file-label>点击选择，或将 Excel 工作簿拖到这里</strong>
+        <span data-file-hint>支持《名下资产》导出表及个人设备登记表 · 只读取第一个可识别表头的可见工作表</span>
+      </label>
+
+      <div class="form-section-head"><span class="section-num">02</span><div><h2>导入方式</h2><p>选择如何与当前台账合并</p></div></div>
+      <div class="radio-cards">
+        <label class="radio-card">
+          <input type="radio" name="mode" value="replace" checked>
+          <span class="radio-mark"></span>
+          <span class="radio-body"><strong>替换台账</strong><small>清空现有资产后导入本次工作簿，适合用最新完整清单覆盖。已有改名批次与暂存图片不受影响。</small></span>
+          <span class="soft-badge">推荐</span>
+        </label>
+        <label class="radio-card">
+          <input type="radio" name="mode" value="merge">
+          <span class="radio-mark"></span>
+          <span class="radio-body"><strong>合并更新</strong><small>按资产编码（或系统生成的稳定自动编号）更新已有记录并补充新资产，不会删除本次工作簿中未出现的旧资产。</small></span>
+        </label>
+      </div>
+
+      <div class="form-section-head"><span class="section-num">03</span><div><h2>改名 SN 列</h2><p>决定二维码图片重命名时使用的文件名</p></div></div>
+      <div class="field">
+        <label for="sn_column">指定 SN 列 <span class="label-hint">可留空自动识别</span></label>
+        <input id="sn_column" name="sn_column" type="text" value="" list="header-options" placeholder="自动：优先有值的「资产SN码 / SN / 设备序列号 / 主机SN码」">
+        <datalist id="header-options">{% for h in headers %}<option value="{{ h }}">{% endfor %}</datalist>
+        <span class="field-hint">自动识别会优先采用有值的「资产SN码 / SN / 设备序列号 / 主机SN码 / 序列号 / SN码」，并在导入报告中说明实际采用的列。个人设备登记表通常自动采用「主机SN码」。</span>
+      </div>
+
+      <div class="form-footer form-footer-start">
+        <button type="submit" class="btn btn-brand btn-lg">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v11m0 0 4-4m-4 4-4-4" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 19h14" stroke-linecap="round"/></svg>
+          开始导入
+        </button>
+      </div>
+    </form>
+  </section>
+
+  <aside class="import-side">
+    {% if info %}
+    <section class="card card-pad last-import">
+      <div class="card-head"><div><span class="eyebrow">LAST IMPORT</span><h2>最近一次导入</h2></div><span class="badge badge-green"><i></i>成功</span></div>
+      <div class="import-file"><span class="import-file-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 3h8l4 4v14H6V3Z" stroke-linejoin="round"/><path d="M14 3v4h4M9 12h6m-6 3h6" stroke-linecap="round"/></svg></span><div><strong>{{ info.filename }}</strong><small>{{ info.at }} · 工作表「{{ info.sheet or 'sheet1' }}」</small></div></div>
+      <div class="import-metrics">
+        <div><strong>{{ info.rows }}</strong><span>有效资产</span></div>
+        <div><strong>{{ info.columns }}</strong><span>表格列数</span></div>
+        <div><strong class="text-teal">{{ '自动' if info.code_mode == 'generated' else '原始' }}</strong><span>资产编码来源</span></div>
+      </div>
+      <div class="mapping-box">
+        <div class="mapping-row"><span>资产编码</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m-5-5 5 5-5 5" stroke-linecap="round" stroke-linejoin="round"/></svg><strong class="mono">{{ info.code_column or '系统自动编号' }}</strong></div>
+        <div class="mapping-row"><span>改名 SN</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m-5-5 5 5-5 5" stroke-linecap="round" stroke-linejoin="round"/></svg><strong>{{ info.sn_column }}</strong></div>
+      </div>
+      {% if info.sn_notice %}<div class="notice amber">{{ info.sn_notice }}</div>{% endif %}
+      {% for warning in info.warnings %}{% if warning != info.sn_notice %}<div class="notice">{{ warning }}</div>{% endif %}{% endfor %}
+    </section>
+    {% endif %}
+
+    <section class="card card-pad">
+      <div class="card-head"><div><span class="eyebrow">HOW IT WORKS</span><h2>字段识别规则</h2></div></div>
+      <ol class="steps-list">
+        <li><span>1</span><div><strong>定位工作表与表头</strong><p>读取首个含「资产编码」，或至少含两个常见资产字段（如姓名、配置、设备、主机SN码）的可见工作表，支持表头上方有标题和导出时间。</p></div></li>
+        <li><span>2</span><div><strong>自动匹配改名 SN</strong><p>按「资产SN码 → SN → 设备序列号 → 主机SN码 → 序列号 → SN码」优先采用有非空值的列；也可在左侧手动指定。</p></div></li>
+        <li><span>3</span><div><strong>完整保留原始字段</strong><p>所有非空列原样保存在每条记录中。姓名、设备、配置、备注和主机 SN 同步到台账核心信息；显示屏、显示屏 sn 码、第二台显示屏、硬盘、钥匙编号等保留在原始字段并随 CSV 导出。</p></div></li>
+        <li><span>4</span><div><strong>无资产编码也能入库</strong><p>缺少「资产编码」列时，系统按主机 SN 生成稳定的 AUTO 编号；合并导入时同一 SN 更新原记录。有编码的原台账仍按资产编码更新。</p></div></li>
+        <li><span>5</span><div><strong>校验并写入台账</strong><p>同一主机 SN 对应多行不同内容会整批拒绝，不覆盖原台账；缺失 SN 的行可入库但会提示，且不参与图片改名。</p></div></li>
+      </ol>
+    </section>
+
+    {% if headers %}
+    <section class="card card-pad">
+      <div class="collapsible" data-collapsible>
+        <button type="button" class="collapsible-head" data-collapsible-toggle aria-expanded="false">
+          <span><span class="eyebrow">COLUMNS</span><strong>查看已识别的列（{{ headers|length }}）</strong></span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="tag-cloud" data-collapsible-body>
+          {% for h in headers %}<span class="tag {% if info and (h == info.sn_column or h == info.code_column) %}tag-highlight{% endif %}">{{ h }}</span>{% endfor %}
+        </div>
+      </div>
+    </section>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}批次记录{% endblock %}
+{% block page_title %}批次记录{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="eyebrow">RENAME BATCHES</span>
+    <h1>改名批次记录</h1>
+    <p class="page-desc">每个上传批次独立保存图片、识别结果与改名报告。已执行的批次不能重复执行，可随时下载图片 ZIP 与 CSV 报告。</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-brand" href="{{ url_for('rename_upload') }}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg>
+      新建上传批次
+    </a>
+  </div>
+</div>
+
+<section class="card">
+  {% if batches %}
+  <div class="table-wrap">
+    <table class="data-table batches-table">
+      <thead><tr><th>批次</th><th>创建时间</th><th>状态</th><th>图片处理情况</th><th>忽略同名</th><th>异常 / 需处理</th><th class="cell-right">操作</th></tr></thead>
+      <tbody>
+      {% for b in batches %}
+        {% set c = b.counts %}
+        <tr>
+          <td><a class="asset-name mono" href="{{ url_for('batch_detail', batch_id=b.id) }}">#{{ b.id[:8] }}</a><small class="cell-sub mono">{{ b.id }}</small></td>
+          <td class="mono">{{ b.created_at }}</td>
+          <td>{% if b.status == 'applied' %}<span class="badge badge-green"><i></i>已执行</span>{% else %}<span class="badge badge-blue"><i></i>预览中</span>{% endif %}</td>
+          <td>
+            <div class="progress-cell">
+              <div class="progress-text"><strong>{{ c.renamed if b.status == 'applied' else c.ready }}</strong> / {{ c.total }} <span>{% if b.status == 'applied' %}已改名{% else %}待改名{% endif %}</span></div>
+              <div class="progress-track"><span style="width: {{ ((c.renamed + c.skipped) / c.total * 100) | round(1) if c.total else 0 }}%"></span></div>
+            </div>
+          </td>
+          <td>{{ c.skipped }} 张</td>
+          <td>
+            {% set issue = c.unmatched + c.no_qr + c.conflicts + c.errors + c.invalid_sn %}
+            {% if issue %}<span class="badge badge-amber"><i></i>{{ issue }} 张需处理</span>{% else %}<span class="badge badge-green"><i></i>无异常</span>{% endif %}
+          </td>
+          <td class="cell-right">
+            <div class="row-actions">
+              <a class="mini-link" href="{{ url_for('batch_detail', batch_id=b.id) }}">详情</a>
+              <form method="post" action="{{ url_for('batch_delete', batch_id=b.id) }}" data-confirm="确定删除该批次及其暂存/改名后的图片吗？此操作会永久删除当前图片副本，但不会影响您电脑上上传的原始图片。{% if b.status == 'applied' %}（该批次已执行改名）{% endif %}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="mini-link danger">删除</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty">
+    <div class="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 7h10l2 2h4v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7Z" stroke-linejoin="round"/><path d="M4 7V5a1 1 0 0 1 1-1h4l2 2" stroke-linejoin="round"/><path d="M9 13h6" stroke-linecap="round"/></svg></div>
+    <h3>还没有改名批次</h3>
+    <p>上传带二维码的设备图片，生成第一个改名预览批次。</p>
+    <a class="btn btn-brand" href="{{ url_for('rename_upload') }}">上传并预览</a>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

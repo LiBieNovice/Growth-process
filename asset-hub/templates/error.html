@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{{ code }} · 出错了{% endblock %}
+{% block page_title %}出错了{% endblock %}
+{% block content %}
+<section class="card error-card">
+  <span class="error-code">{{ code }}</span>
+  <h1>{% if code == 404 %}页面走丢了{% elif code == 413 %}文件太大了{% else %}请求未能完成{% endif %}</h1>
+  <p>{{ message }}</p>
+  <div class="empty-actions">
+    <a class="btn btn-brand" href="{{ url_for('dashboard') }}">返回工作台</a>
+    <a class="btn btn-outline" href="{{ url_for('assets_list') }}">资产台账</a>
+  </div>
+</section>
+{% endblock %}
+{% block auth_content %}
+<section class="auth-card error-card">
+  <span class="error-code">{{ code }}</span>
+  <h1>{% if code == 404 %}页面走丢了{% else %}请求未能完成{% endif %}</h1>
+  <p>{{ message }}</p>
+  <div class="empty-actions"><a class="btn btn-brand" href="{{ url_for('login') }}">前往登录</a></div>
+</section>
+{% endblock %}

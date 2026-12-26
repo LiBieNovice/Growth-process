@@ -1,0 +1,30 @@
+{
+  "doc_url": "https://your-tenant.feishu.cn/sheets/SHEET_TOKEN?sheet=SHEET_ID",
+  "app_id": "cli_xxxxxxxxxxxxxxxx",
+  "app_secret": "REPLACE_WITH_APP_SECRET",
+
+  "columns": {
+    "name": "姓名",
+    "date": "入职日期",
+    "department": "部门",
+    "position": "岗位",
+    "employee_id": "工号"
+  },
+
+  "rules": {
+    "notify_new_rows": true,
+    "notify_onboarding_today": true,
+    "upcoming_days": 0,
+    "first_run_silent": true
+  },
+
+  "notify": {
+    "desktop": true,
+    "feishu_webhook": "",
+    "feishu_secret": ""
+  },
+
+  "state_file": "state.json",
+  "log_file": "logs/monitor.log",
+  "sheet_max_rows": 3000
+}

@@ -1,0 +1,5 @@
+# 本地模式解析 Excel 名单（local_monitor.py）
+openpyxl>=3.1
+
+# 自动导出模式驱动本机 Edge / Chromium（auto_fetch.py，运行时延迟导入）
+playwright>=1.40

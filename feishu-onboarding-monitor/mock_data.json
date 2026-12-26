@@ -1,0 +1,5 @@
+[
+  {"name": "张三", "date": "2026-12-23", "department": "研发部", "position": "后端工程师", "employee_id": "E1001"},
+  {"name": "李四", "date": "2026-12-15", "department": "产品部", "position": "产品经理", "employee_id": "E1002"},
+  {"name": "王五", "date": "2026-12-25", "department": "设计部", "position": "UI 设计师", "employee_id": "E1003"}
+]

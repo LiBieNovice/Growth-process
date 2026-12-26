@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}{{ asset.asset_code }} · 资产详情{% endblock %}
+{% block page_title %}资产详情{% endblock %}
+{% block content %}
+<a class="back-link" href="{{ url_for('assets_list') }}">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5m6-6-6 6 6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  返回资产台账
+</a>
+
+<section class="card detail-hero">
+  <div class="detail-hero-left">
+    <span class="asset-symbol big">{{ '笔' if '笔记本' in asset.name else ('主' if '主机' in asset.name else asset.name[:1] or '资') }}</span>
+    <div>
+      <span class="eyebrow">ASSET PROFILE</span>
+      <h1>{{ asset.brand }} {{ asset.model or asset.name }}</h1>
+      <div class="detail-tags">
+        <span class="mono code-chip">{{ asset.asset_code }}</span>
+        <span class="badge badge-soft"><i></i>{{ asset.category or '未分类' }}</span>
+        {% if asset.status == '在用' %}<span class="badge badge-green"><i></i>在用</span>{% elif asset.status %}<span class="badge badge-gray"><i></i>{{ asset.status }}</span>{% endif %}
+        {% if asset.acquisition_method %}<span class="acq-tag {{ 'rent' if asset.acquisition_method == '租赁' else 'buy' }}">{{ asset.acquisition_method }}</span>{% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-outline" href="{{ url_for('asset_edit', asset_id=asset.id) }}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m4 20 .9-4.2L16.6 4.1a2 2 0 0 1 2.8 0l.5.5a2 2 0 0 1 0 2.8L8.2 19.1 4 20Z" stroke-linejoin="round"/><path d="m14.5 6.2 3.3 3.3" stroke-linecap="round"/></svg>
+      编辑资产
+    </a>
+    <form method="post" action="{{ url_for('asset_delete', asset_id=asset.id) }}" data-confirm="确定要删除资产「{{ asset.asset_code }}」吗？删除后不可恢复，但不会影响已改名的文件。">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-danger-outline">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13M10 11v5m4-5v5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        删除
+      </button>
+    </form>
+  </div>
+</section>
+
+<div class="detail-grid">
+  <section class="card card-pad">
+    <div class="card-head"><div><span class="eyebrow">IDENTITY</span><h2>设备身份与配置</h2></div></div>
+    <div class="sn-callout">
+      <span class="sn-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z" fill="currentColor" stroke="none"/></svg></span>
+      <div><span>二维码图片改名使用的 SN</span><strong class="mono">{{ asset.sn or '未填写' }}</strong><small>图片二维码内容需与「资产编码」完全一致，识别后将重命名为 <span class="mono">{{ asset.sn }}.jpg / .png</span></small></div>
+    </div>
+    <dl class="info-grid">
+      <div class="info-item"><dt>资产编码</dt><dd class="mono">{{ asset.asset_code }}</dd></div>
+      <div class="info-item"><dt>资产名称</dt><dd>{{ asset.name or '—' }}</dd></div>
+      <div class="info-item"><dt>资产分类</dt><dd>{{ asset.category or '—' }}</dd></div>
+      <div class="info-item"><dt>资产状态</dt><dd>{{ asset.status or '—' }}</dd></div>
+      <div class="info-item"><dt>品牌</dt><dd>{{ asset.brand or '—' }}</dd></div>
+      <div class="info-item"><dt>规格型号</dt><dd>{{ asset.model or '—' }}</dd></div>
+      <div class="info-item"><dt>数量</dt><dd>{% if asset.quantity is not none %}{{ (asset.quantity|int) if asset.quantity == asset.quantity|int else asset.quantity }}{% else %}—{% endif %}</dd></div>
+      {% if attrs['计量单位'] %}<div class="info-item"><dt>计量单位</dt><dd>{{ attrs['计量单位'] }}</dd></div>{% endif %}
+      <div class="info-item span-2"><dt>配置</dt><dd class="pre-line">{{ asset.config or '未填写配置信息' }}</dd></div>
+    </dl>
+  </section>
+
+  <section class="card card-pad">
+    <div class="card-head"><div><span class="eyebrow">ASSIGNMENT</span><h2>使用与归属</h2></div></div>
+    <dl class="info-grid">
+      <div class="info-item"><dt>使用人</dt><dd>{{ asset.holder or '—' }}</dd></div>
+      <div class="info-item"><dt>员工编号</dt><dd class="mono">{{ asset.employee_no or '—' }}</dd></div>
+      <div class="info-item"><dt>使用部门</dt><dd>{{ asset.department or '—' }}</dd></div>
+      <div class="info-item"><dt>存放位置</dt><dd>{{ asset.location or '—' }}</dd></div>
+      <div class="info-item"><dt>取得方式</dt><dd>{{ asset.acquisition_method or '—' }}</dd></div>
+      <div class="info-item"><dt>取得日期</dt><dd class="mono">{{ asset.acquire_date or '—' }}</dd></div>
+      <div class="info-item"><dt>租赁起始日期</dt><dd class="mono">{{ asset.lease_start or '—' }}</dd></div>
+      <div class="info-item"><dt>租赁到期日期</dt><dd class="mono">{{ asset.lease_end or '—' }}</dd></div>
+      <div class="info-item"><dt>供应商</dt><dd>{{ asset.supplier or '—' }}</dd></div>
+      <div class="info-item"><dt>采购单号</dt><dd class="mono">{{ asset.purchase_order or '—' }}</dd></div>
+      <div class="info-item span-2"><dt>备注</dt><dd class="pre-line">{{ asset.notes or '—' }}</dd></div>
+    </dl>
+  </section>
+</div>
+
+<section class="card card-pad">
+  <div class="card-head">
+    <div><span class="eyebrow">SOURCE FIELDS</span><h2>台账原始字段</h2><p class="card-sub">以下为导入工作簿中保存的全部非空原始字段；修改核心信息时会同步更新对应字段。</p></div>
+    <span class="soft-badge">{{ attrs|length }} 个非空字段</span>
+  </div>
+  {% if attrs %}
+  <dl class="raw-fields">
+    {% for key, value in attrs.items() %}
+    <div class="raw-item"><dt>{{ key }}</dt><dd class="{% if key in ('资产编码','设备序列号','SN','采购单号') %}mono{% endif %}">{{ value }}</dd></div>
+    {% endfor %}
+  </dl>
+  {% else %}
+  <p class="muted empty-inline">该资产为手动新增，暂无额外的原始字段。</p>
+  {% endif %}
+  <div class="record-meta">
+    <span>创建时间：<span class="mono">{{ asset.created_at }}</span></span>
+    <span>最近更新：<span class="mono">{{ asset.updated_at }}</span></span>
+  </div>
+</section>
+{% endblock %}

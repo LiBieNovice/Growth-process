@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% block title %}操作日志{% endblock %}
+{% block page_title %}操作日志{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="eyebrow">AUDIT TRAIL</span>
+    <h1>操作日志与改名记录</h1>
+    <p class="page-desc">按本机本地日期归档查看台账导入、图片改名、撤销与自动方案。可按日期、类型、结果和关键词筛选，当前结果可导出为 CSV；预览只记录为“仅预览”，不会算作已修改文件。</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-outline" href="{{ url_for('audit_log_export', category=filters.category, outcome=filters.outcome, q=filters.q, start_date=filters.start_date, end_date=filters.end_date, date=filters.date_value, period=filters.period) }}">导出当前筛选 CSV</a>
+  </div>
+</div>
+
+<nav class="log-presets" aria-label="日期快捷筛选">
+  <a class="log-preset {% if not filters.period and not filters.date_value %}is-active{% endif %}" href="{{ url_for('audit_log', category=filters.category, outcome=filters.outcome, q=filters.q) }}">全部日期</a>
+  <a class="log-preset {% if filters.period == 'today' %}is-active{% endif %}" href="{{ url_for('audit_log', category=filters.category, outcome=filters.outcome, q=filters.q, period='today') }}">今日</a>
+  <a class="log-preset {% if filters.period == 'yesterday' %}is-active{% endif %}" href="{{ url_for('audit_log', category=filters.category, outcome=filters.outcome, q=filters.q, period='yesterday') }}">昨日</a>
+  <a class="log-preset {% if filters.period == '7d' %}is-active{% endif %}" href="{{ url_for('audit_log', category=filters.category, outcome=filters.outcome, q=filters.q, period='7d') }}">近 7 天</a>
+  <a class="log-preset {% if filters.period == 'month' %}is-active{% endif %}" href="{{ url_for('audit_log', category=filters.category, outcome=filters.outcome, q=filters.q, period='month') }}">本月</a>
+  <a class="log-preset {% if filters.period == 'lastmonth' %}is-active{% endif %}" href="{{ url_for('audit_log', category=filters.category, outcome=filters.outcome, q=filters.q, period='lastmonth') }}">上月</a>
+  <a class="log-preset {% if filters.period == 'custom' %}is-active{% endif %}" href="{{ url_for('audit_log', category=filters.category, outcome=filters.outcome, q=filters.q, start_date=filters.start_date, end_date=filters.end_date, period='custom') }}">自定义</a>
+  <span class="log-preset-hint">按运行机器的本地时区归档，最新记录在最前</span>
+</nav>
+
+<div class="log-layout">
+  <aside class="log-side">
+    <section class="card card-pad calendar-card" aria-label="操作日历">
+      <div class="cal-head">
+        <a class="cal-nav" href="{{ url_for('audit_log', month=calendar.prev_month, category=filters.category, outcome=filters.outcome, q=filters.q, period=filters.period, start_date=filters.start_date, end_date=filters.end_date, date=filters.date_value) }}" aria-label="上个月">&lsaquo;</a>
+        <h2>{{ calendar.label }}</h2>
+        <a class="cal-nav" href="{{ url_for('audit_log', month=calendar.next_month, category=filters.category, outcome=filters.outcome, q=filters.q, period=filters.period, start_date=filters.start_date, end_date=filters.end_date, date=filters.date_value) }}" aria-label="下个月">&rsaquo;</a>
+      </div>
+      <p class="cal-hint">有记录的日子会显示数量，点击日期查看当天操作。</p>
+      <div class="cal-weekdays" aria-hidden="true">
+        {% for weekday in calendar.weekdays %}<span>{{ weekday }}</span>{% endfor %}
+      </div>
+      <div class="cal-grid">
+        {% for week in calendar.weeks %}
+          {% for cell in week %}
+            {% if cell.in_month and cell.count > 0 %}
+            <a class="cal-day has-events {% if cell.selected %}is-selected{% endif %} {% if cell.is_today %}is-today{% endif %}" href="{{ url_for('audit_log', category=filters.category, outcome=filters.outcome, q=filters.q, date=cell.iso) }}" title="{{ cell.iso }}，{{ cell.count }} 条记录" {% if cell.selected %}aria-current="date"{% endif %}>
+              <span class="cal-num">{{ cell.day }}</span><em class="cal-count">{{ cell.count }}</em>
+            </a>
+            {% else %}
+            <span class="cal-day {% if not cell.in_month %}is-outside{% endif %} {% if cell.selected %}is-selected{% endif %} {% if cell.is_today %}is-today{% endif %}" {% if cell.is_today %}aria-current="date"{% endif %}>
+              <span class="cal-num">{{ cell.day }}</span>
+            </span>
+            {% endif %}
+          {% endfor %}
+        {% endfor %}
+      </div>
+      <div class="cal-legend"><span><i class="cal-dot"></i>有操作记录</span><span>数字为当天记录数</span></div>
+    </section>
+  </aside>
+
+  <div class="log-main">
+    <section class="card card-pad log-filters">
+      <form method="get" action="{{ url_for('audit_log') }}" class="log-filter-grid">
+        <input type="hidden" name="period" value="custom">
+        <div class="field">
+          <label for="log-category">类型</label>
+          <select id="log-category" name="category" class="select-input">
+            <option value="">全部类型</option>
+            {% for key, label in category_labels.items() %}
+            <option value="{{ key }}" {% if filters.category == key %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="log-outcome">结果</label>
+          <select id="log-outcome" name="outcome" class="select-input">
+            <option value="">全部结果</option>
+            {% for key, label in status_labels.items() %}
+            <option value="{{ key }}" {% if filters.outcome == key %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="log-start">开始日期</label>
+          <input id="log-start" name="start_date" type="date" value="{{ filters.start_date }}">
+        </div>
+        <div class="field">
+          <label for="log-end">结束日期</label>
+          <input id="log-end" name="end_date" type="date" value="{{ filters.end_date }}">
+        </div>
+        <div class="field log-query-field">
+          <label for="log-q">关键词</label>
+          <input id="log-q" name="q" type="search" value="{{ filters.q }}" placeholder="文件名、资产编码、目录、批次、账号…" autocomplete="off">
+        </div>
+        <div class="log-filter-actions">
+          <button type="submit" class="btn btn-brand">筛选</button>
+          <a class="btn btn-outline" href="{{ url_for('audit_log') }}">重置</a>
+        </div>
+      </form>
+    </section>
+
+    <div class="log-result-head">
+      <span>共 <strong>{{ data.total }}</strong> 条记录 · 第 {{ data.page }} / {{ data.pages }} 页</span>
+      <span>{% if filters.date_value %}正在查看 {{ filters.date_value }} 当天的记录{% elif filters.start_date or filters.end_date %}日期范围：{{ filters.start_date or '最早' }} 至 {{ filters.end_date or '最新' }}{% else %}全部日期{% endif %}</span>
+    </div>
+
+    <section class="card logs-card">
+      {% if groups %}
+      <div class="log-groups">
+        {% for group in groups %}
+        <section class="log-day-group" data-log-date="{{ group.date }}">
+          <div class="log-day-head">
+            <div><h2>{{ group.label }}</h2><span>{{ group.weekday }}</span></div>
+            <span class="log-day-count">{{ group.events|length }} 条记录</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table logs-table">
+              <thead><tr><th>时间</th><th>类型 / 操作</th><th>结果</th><th>标题与摘要</th><th>账号 / 触发</th><th>对象</th><th>详情</th></tr></thead>
+              <tbody>
+              {% for e in group.events %}
+                <tr>
+                  <td class="mono log-time">{{ e.time_text }}<small class="cell-sub">#{{ e.id }}</small></td>
+                  <td><strong>{{ e.category_label }}</strong><small class="cell-sub">{{ e.action_label }}</small></td>
+                  <td><span class="badge {% if e.status == 'success' %}badge-green{% elif e.status in ('failed',) %}badge-red{% elif e.status in ('partial','blocked','attention') %}badge-amber{% elif e.status == 'preview' %}badge-blue{% else %}badge-gray{% endif %}"><i></i>{{ e.status_label }}</span></td>
+                  <td class="log-summary"><strong>{{ e.title }}</strong><small>{{ e.summary }}</small></td>
+                  <td>{{ e.actor_name or '系统' }}<small class="cell-sub">{{ e.source_label }}</small></td>
+                  <td>
+                    {% if e.related_task_id and e.entity_type == 'batch' %}
+                    <a class="mini-link mono" href="{{ url_for('batch_detail', batch_id=e.related_task_id) }}">{{ e.related_task_id[:8] }}</a>
+                    {% elif e.related_task_id %}
+                    <a class="mini-link mono" href="{{ url_for('directory_detail', task_id=e.related_task_id) }}">{{ e.related_task_id[:8] }}</a>
+                    {% elif e.entity_id %}<span class="mono">{{ e.entity_id }}</span>{% else %}—{% endif %}
+                  </td>
+                  <td>
+                    <details class="log-detail">
+                      <summary>查看</summary>
+                      <dl>
+                        {% for k, v in e.details %}
+                        <div><dt>{{ k }}</dt><dd>{{ v }}</dd></div>
+                        {% else %}
+                        <div><dt>说明</dt><dd>该记录没有附加字段。</dd></div>
+                        {% endfor %}
+                        {% if e.duration_ms is not none %}<div><dt>耗时</dt><dd>{{ e.duration_ms }} 毫秒</dd></div>{% endif %}
+                      </dl>
+                    </details>
+                  </td>
+                </tr>
+              {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </section>
+        {% endfor %}
+      </div>
+      {% if data.pages > 1 %}
+      <div class="log-pager">
+        {% if data.has_prev %}<a class="btn btn-outline btn-sm" href="{{ url_for('audit_log', page=data.page - 1, category=filters.category, outcome=filters.outcome, q=filters.q, start_date=filters.start_date, end_date=filters.end_date, date=filters.date_value, period=filters.period) }}">上一页</a>{% else %}<span class="btn btn-outline btn-sm is-disabled">上一页</span>{% endif %}
+        <span>第 {{ data.page }} / {{ data.pages }} 页</span>
+        {% if data.has_next %}<a class="btn btn-outline btn-sm" href="{{ url_for('audit_log', page=data.page + 1, category=filters.category, outcome=filters.outcome, q=filters.q, start_date=filters.start_date, end_date=filters.end_date, date=filters.date_value, period=filters.period) }}">下一页</a>{% else %}<span class="btn btn-outline btn-sm is-disabled">下一页</span>{% endif %}
+      </div>
+      {% endif %}
+      {% else %}
+      <div class="empty"><h3>没有符合条件的日志</h3><p>尝试清空关键词、放宽日期范围或重置筛选条件。</p><a class="btn btn-outline" href="{{ url_for('audit_log') }}">重置筛选</a></div>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

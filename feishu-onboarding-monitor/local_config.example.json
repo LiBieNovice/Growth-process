@@ -1,0 +1,29 @@
+{
+  "local_file": "",
+  "local_dir": "~/Downloads",
+  "file_pattern": "入职名单*.xlsx",
+  "sheet_name": "",
+  "columns": {
+    "name": "姓名",
+    "date": "预计入场日期",
+    "status": "人选状态",
+    "position": "岗位名称",
+    "department": "",
+    "employee_id": "",
+    "phone": "联系电话"
+  },
+  "rules": {
+    "remind_day_before": true,
+    "weekly_digest": true,
+    "week_start": "monday",
+    "include_statuses": [],
+    "notify_when_no_onboarding": true
+  },
+  "notify": {
+    "desktop": true,
+    "feishu_webhook": "",
+    "feishu_secret": ""
+  },
+  "state_file": "state.local.json",
+  "log_file": "logs/local_monitor.log"
+}

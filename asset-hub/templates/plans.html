@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block title %}自动方案{% endblock %}
+{% block page_title %}自动改名方案{% endblock %}
+{% block content %}
+{% macro plan_fields(prefix, p=None) %}
+  <div class="form-grid">
+    <div class="field">
+      <label for="{{ prefix }}-name">方案名称<span class="req">*</span></label>
+      <input id="{{ prefix }}-name" name="name" type="text" value="{{ p.name if p else '' }}" maxlength="80" placeholder="例如：夹具照片自动归档" required autocomplete="off">
+      <span class="field-hint">名称不能与已有方案重复。</span>
+    </div>
+    <div class="field">
+      <label for="{{ prefix }}-source">源目录（绝对路径）<span class="req">*</span></label>
+      <div class="path-input-row">
+        <input id="{{ prefix }}-source" name="source_dir" type="text" class="mono-input" value="{{ p.source_dir if p else '' }}" placeholder="例如 D:\设备照片\待整理" required autocomplete="off">
+        <button type="button" class="btn btn-outline btn-sm" data-browse-target="{{ prefix }}-source">浏览…</button>
+      </div>
+    </div>
+    <div class="field span-2" data-mode-field="copy">
+      <label for="{{ prefix }}-output">复制目标目录<span class="req">*</span></label>
+      <div class="path-input-row">
+        <input id="{{ prefix }}-output" name="output_dir" type="text" class="mono-input" value="{{ p.output_dir if p and p.mode == 'copy' else '' }}" placeholder="例如 D:\设备照片\已改名" autocomplete="off">
+        <button type="button" class="btn btn-outline btn-sm" data-browse-target="{{ prefix }}-output">浏览…</button>
+      </div>
+      <span class="field-hint">复制模式不能与源目录相同或互相包含；原地改名时本项不生效。</span>
+    </div>
+    <div class="field span-2">
+      <label>操作模式<span class="req">*</span></label>
+      <div class="radio-cards dir-mode-cards">
+        <label class="radio-card"><input type="radio" name="mode" value="copy" {% if not p or p.mode == 'copy' %}checked{% endif %}><span class="radio-mark"></span><span class="radio-body"><strong>复制到新目录并改名</strong><small>自动处理时也不会改动源目录；推荐用于首次启用。</small></span></label>
+        <label class="radio-card"><input type="radio" name="mode" value="inplace" {% if p and p.mode == 'inplace' %}checked{% endif %}><span class="radio-mark"></span><span class="radio-body"><strong>原地改名</strong><small>自动修改源目录中符合规则的新图片文件名；可在任务详情按需撤销。</small></span></label>
+      </div>
+    </div>
+    <label class="check-row"><input type="checkbox" name="recursive" value="1" {% if not p or p.recursive %}checked{% endif %}> 包含子文件夹</label>
+    <label class="check-row" data-mode-field="copy"><input type="checkbox" name="preserve_structure" value="1" {% if not p or p.preserve_structure %}checked{% endif %}> 复制时保留子文件夹结构</label>
+    <div class="field">
+      <label for="{{ prefix }}-match">二维码值匹配列<span class="req">*</span></label>
+      <select id="{{ prefix }}-match" name="match_col" class="select-input" required>
+        {% for col in columns.columns %}
+        <option value="{{ col.name }}" {% if (p and p.match_col == col.name) or (not p and col.name == '资产编码') %}selected{% endif %}>{{ col.name }}（{{ col.non_empty }} 条非空）</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="{{ prefix }}-col">生成文件名的列<span class="req">*</span></label>
+      <select id="{{ prefix }}-col" name="name_col" class="select-input" required>
+        {% for col in columns.columns %}
+        <option value="{{ col.name }}" {% if (p and p.name_col == col.name) or (not p and col.name == columns.sn_column) %}selected{% endif %}>{{ col.name }}（{{ col.non_empty }} 条非空）</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field span-2">
+      <label for="{{ prefix }}-template">命名模板</label>
+      <input id="{{ prefix }}-template" name="name_template" type="text" class="mono-input" value="{{ p.name_template if p else '{设备序列号}' }}" maxlength="120" autocomplete="off">
+      <span class="field-hint">支持 <span class="mono">{设备序列号}</span>（命名列的值）与 <span class="mono">{资产编码}</span>（匹配列的值），例如 <span class="mono">{设备序列号}-{资产编码}</span>；扩展名自动保留。</span>
+    </div>
+    <label class="check-row span-2"><input type="checkbox" name="enabled" value="1" {% if p and p.enabled %}checked{% endif %}> 保存后启用定时检查（仍需启动 <span class="mono">run.py</span> 的自动方案调度器）</label>
+  </div>
+{% endmacro %}
+
+<div class="page-head">
+  <div>
+    <span class="eyebrow">AUTOMATION PLANS</span>
+    <h1>保存方案，让新图片自动按规则整理</h1>
+    <p class="page-desc">方案基于已导入资产台账的两列生成文件名。调度器只处理新增或待处理的合规图片；不覆盖已有文件，遇冲突、非法命名或异常会整批阻止，自动执行中途出错会尝试回滚。</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-outline" href="{{ url_for('directory_list') }}">查看手动任务记录</a>
+  </div>
+</div>
+
+{% if columns.rows == 0 %}
+<div class="notice amber dir-notice"><strong>自动方案依赖已导入的资产台账。</strong>当前台账为空，请先到 <a class="text-link" href="{{ url_for('import_page') }}">数据导入</a> 导入 Excel，再创建方案。</div>
+{% endif %}
+
+<div class="notice dir-notice dir-scheduler-note">
+  <strong>调度状态：</strong>当前进程配置为每 <strong>{{ interval }} 秒</strong>检查一次已启用方案。只有通过 <span class="mono">python run.py</span> 启动且调度器正常运行后，启用方案才会在后台自动执行；本页“立即执行一次”始终可用（包括已停用方案）。修改台账后，方案需再次保存或启用以复验列映射。
+</div>
+
+<details class="card card-pad plan-create" {% if not plans %}open{% endif %}>
+  <summary class="plan-summary"><span><span class="eyebrow">NEW PLAN</span><strong>新建自动方案</strong></span><span class="mini-link">展开填写 / 收起</span></summary>
+  <form method="post" action="{{ url_for('plan_save') }}" class="form-stack plan-form" data-directory-form>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {{ plan_fields('new') }}
+    <div class="dir-actions">
+      <button type="submit" class="btn btn-brand" {% if columns.rows == 0 %}disabled{% endif %}>保存方案</button>
+      <span class="dir-safe-note">保存和启用方案本身不会改动图片，只保存规则。</span>
+    </div>
+  </form>
+</details>
+
+{% if plans %}
+<div class="plan-list">
+{% for p in plans %}
+  <section class="card plan-card" id="plan-{{ p.id }}">
+    <div class="plan-head">
+      <div>
+        <div class="plan-title-row"><h2>{{ p.name }}</h2>{% if p.enabled %}<span class="badge badge-green"><i></i>已启用</span>{% else %}<span class="badge badge-gray"><i></i>已停用</span>{% endif %}</div>
+        <p class="plan-path"><span class="mono">{{ p.source_dir }}</span>{% if p.mode == 'copy' %} <span aria-hidden="true">→</span> <span class="mono">{{ p.output_dir }}</span>{% else %} <span class="badge badge-amber"><i></i>原地改名</span>{% endif %}</p>
+        <p class="plan-rule">二维码值匹配 <strong>{{ p.match_col }}</strong>；命名列 <strong>{{ p.name_col }}</strong>；模板 <span class="mono">{{ p.name_template }}</span>；{{ '包含子文件夹' if p.recursive else '仅当前文件夹' }}；{{ mode_labels[p.mode] }}。</p>
+      </div>
+      <div class="plan-actions">
+        <form method="post" action="{{ url_for('plan_run', plan_id=p.id) }}" data-confirm="立即按当前台账执行一次此方案吗？{% if p.mode == 'inplace' %}原地模式会直接修改合规图片的文件名。{% else %}复制模式会在目标目录生成副本。{% endif %}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-brand btn-sm">立即执行一次</button>
+        </form>
+        <form method="post" action="{{ url_for('plan_toggle', plan_id=p.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="enabled" value="{{ '0' if p.enabled else '1' }}">
+          <button type="submit" class="btn btn-outline btn-sm">{{ '停用自动执行' if p.enabled else '启用自动执行' }}</button>
+        </form>
+        <form method="post" action="{{ url_for('plan_delete', plan_id=p.id) }}" data-confirm="删除此自动方案吗？已生成的任务记录和操作日志会保留。">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-outline btn-sm btn-danger-text">删除</button>
+        </form>
+      </div>
+    </div>
+    <div class="plan-run-info">
+      <span><small>最近运行</small><strong class="mono">{{ p.last_run_at or '尚未运行' }}</strong></span>
+      <span><small>最近结果</small><strong>{% if p.last_status == 'applied' %}成功{% elif p.last_status == 'blocked' %}已阻止（未改动文件）{% elif p.last_status == 'failed' %}执行失败{% elif p.last_status == 'partial' %}部分完成，需核对{% elif p.last_status %} {{ p.last_status }}{% else %}—{% endif %}</strong></span>
+      <span class="plan-message"><small>最近说明</small><strong>{{ p.last_message or '—' }}</strong></span>
+      {% if p.last_task_id %}<a class="mini-link" href="{{ url_for('directory_detail', task_id=p.last_task_id) }}">查看最近任务 →</a>{% endif %}
+    </div>
+    <details class="plan-edit">
+      <summary class="mini-link">编辑方案设置</summary>
+      <form method="post" action="{{ url_for('plan_save') }}" class="form-stack plan-form" data-directory-form>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="plan_id" value="{{ p.id }}">
+        {{ plan_fields('edit-' ~ p.id, p) }}
+        <div class="dir-actions">
+          <button type="submit" class="btn btn-brand">保存修改</button>
+          <span class="dir-safe-note">更新只修改方案规则，不会立即处理已有图片。</span>
+        </div>
+      </form>
+    </details>
+  </section>
+{% endfor %}
+</div>
+{% else %}
+<section class="card">
+  <div class="empty">
+    <h3>还没有自动方案</h3>
+    <p>先创建一个方案并启用，或保存后随时点击“立即执行一次”。</p>
+  </div>
+</section>
+{% endif %}
+{% include "_directory_picker.html" %}
+{% endblock %}

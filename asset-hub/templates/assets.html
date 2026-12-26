@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}资产台账{% endblock %}
+{% block page_title %}资产台账{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="eyebrow">ASSET LEDGER</span>
+    <h1>资产台账</h1>
+    <p class="page-desc">共 <strong>{{ pagination.total }}</strong> 条资产记录{% if q or selected %}（当前筛选结果）{% endif %}。SN 是二维码图片改名的依据，可在资产详情中维护。</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-outline" href="{{ url_for('assets_export', **page_args) }}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 4v11m0 0 4-4m-4 4-4-4" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 19h14" stroke-linecap="round"/></svg>
+      导出 CSV
+    </a>
+    <a class="btn btn-outline" href="{{ url_for('import_page') }}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 4v11m0 0 4-4m-4 4-4-4" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 19h14" stroke-linecap="round"/></svg>
+      Excel 导入
+    </a>
+    <a class="btn btn-brand" href="{{ url_for('asset_new') }}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg>
+      新增资产
+    </a>
+  </div>
+</div>
+
+{% if latest %}
+<div class="info-strip">
+  <span class="info-strip-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7Z" stroke-linejoin="round"/><path d="M8 7V4h8v3M8 12h8m-8 4h5" stroke-linecap="round"/></svg></span>
+  <div><strong>最近导入：{{ latest.filename }}</strong><span>{{ latest.at }} · 有效资产 {{ latest.rows }} 条 · 改名 SN 列「{{ latest.sn_column }}」</span></div>
+  {% if latest.sn_notice %}<span class="soft-badge amber">列已自动匹配</span>{% endif %}
+</div>
+{% endif %}
+
+<section class="card">
+  <form class="filter-bar" method="get" action="{{ url_for('assets_list') }}">
+    <div class="search-box">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5" stroke-linecap="round"/></svg>
+      <input type="search" name="q" value="{{ q }}" placeholder="搜索资产编码、SN、名称、型号、使用人…" aria-label="搜索资产">
+    </div>
+    <div class="filter-selects">
+      <label class="select-wrap"><span class="sr-only">资产分类</span>
+        <select name="category"><option value="">全部分类</option>{% for opt in options.category %}<option value="{{ opt }}" {% if selected.category == opt %}selected{% endif %}>{{ opt }}</option>{% endfor %}</select>
+      </label>
+      <label class="select-wrap"><span class="sr-only">资产状态</span>
+        <select name="status"><option value="">全部状态</option>{% for opt in options.status %}<option value="{{ opt }}" {% if selected.status == opt %}selected{% endif %}>{{ opt }}</option>{% endfor %}</select>
+      </label>
+      <label class="select-wrap"><span class="sr-only">取得方式</span>
+        <select name="acquisition_method"><option value="">全部取得方式</option>{% for opt in options.acquisition_method %}<option value="{{ opt }}" {% if selected.acquisition_method == opt %}selected{% endif %}>{{ opt }}</option>{% endfor %}</select>
+      </label>
+      <label class="select-wrap"><span class="sr-only">使用部门</span>
+        <select name="department"><option value="">全部部门</option>{% for opt in options.department %}<option value="{{ opt }}" {% if selected.department == opt %}selected{% endif %}>{{ opt }}</option>{% endfor %}</select>
+      </label>
+      <label class="select-wrap"><span class="sr-only">存放位置</span>
+        <select name="location"><option value="">全部存放位置</option>{% for opt in options.location %}<option value="{{ opt }}" {% if selected.location == opt %}selected{% endif %}>{{ opt }}</option>{% endfor %}</select>
+      </label>
+    </div>
+    <div class="filter-actions">
+      <button class="btn btn-dark btn-sm" type="submit">筛选</button>
+      {% if q or selected %}<a class="btn btn-ghost btn-sm" href="{{ url_for('assets_list') }}">清空</a>{% endif %}
+    </div>
+  </form>
+
+  {% if assets %}
+  <div class="table-wrap">
+    <table class="data-table assets-table">
+      <thead>
+        <tr><th>资产信息</th><th>分类</th><th>品牌 / 型号</th><th>使用人</th><th>存放位置</th><th>取得方式</th><th>资产状态</th><th class="cell-right">操作</th></tr>
+      </thead>
+      <tbody>
+      {% for asset in assets %}
+        <tr>
+          <td>
+            <div class="asset-cell">
+              <span class="asset-symbol tone{{ loop.index0 % 4 }}">{{ '笔' if '笔记本' in asset.name else ('主' if '主机' in asset.name else asset.name[:1] or '资') }}</span>
+              <div><a class="asset-name" href="{{ url_for('asset_detail', asset_id=asset.id) }}">{{ asset.brand }} {{ asset.model or asset.name }}</a><small class="mono">{{ asset.asset_code }}</small></div>
+            </div>
+          </td>
+          <td><span class="badge badge-soft"><i></i>{{ asset.category or '未分类' }}</span></td>
+          <td><strong class="cell-strong">{{ asset.brand or '—' }}</strong><small class="cell-sub" title="{{ asset.model }}">{{ asset.model or '未填写型号' }}</small>{% if asset.config %}<small class="cell-sub muted-line" title="{{ asset.config }}">{{ asset.config[:26] }}{% if asset.config|length > 26 %}…{% endif %}</small>{% endif %}</td>
+          <td>{{ asset.holder or '—' }}<small class="cell-sub">{{ asset.department or '未填写部门' }}</small></td>
+          <td>{{ asset.location or '—' }}</td>
+          <td><span class="acq-tag {{ 'rent' if asset.acquisition_method == '租赁' else 'buy' }}">{{ asset.acquisition_method or '未填写' }}</span><small class="cell-sub mono">{{ asset.acquire_date or '—' }}</small></td>
+          <td>{% if asset.status == '在用' %}<span class="badge badge-green"><i></i>在用</span>{% else %}<span class="badge badge-gray"><i></i>{{ asset.status or '未填写' }}</span>{% endif %}</td>
+          <td class="cell-right">
+            <div class="row-actions">
+              <a class="mini-link" href="{{ url_for('asset_detail', asset_id=asset.id) }}">详情</a>
+              <a class="mini-link" href="{{ url_for('asset_edit', asset_id=asset.id) }}">编辑</a>
+            </div>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="pagination-bar">
+    <span>显示第 {{ pagination.start }}–{{ pagination.end }} 条，共 {{ pagination.total }} 条</span>
+    {% if pagination.pages > 1 %}
+    <div class="pagination">
+      {% if pagination.page > 1 %}<a href="{{ url_for('assets_list', page=pagination.page - 1, **page_args) }}" aria-label="上一页">‹</a>{% else %}<span class="disabled">‹</span>{% endif %}
+      {% for p in range(1, pagination.pages + 1) %}
+        {% if p == pagination.page %}<span class="current">{{ p }}</span>
+        {% elif p == 1 or p == pagination.pages or (p - pagination.page)|abs <= 1 %}<a href="{{ url_for('assets_list', page=p, **page_args) }}">{{ p }}</a>
+        {% elif p == 2 and pagination.page > 3 %}<span class="ellipsis">…</span>
+        {% elif p == pagination.pages - 1 and pagination.page < pagination.pages - 2 %}<span class="ellipsis">…</span>{% endif %}
+      {% endfor %}
+      {% if pagination.page < pagination.pages %}<a href="{{ url_for('assets_list', page=pagination.page + 1, **page_args) }}" aria-label="下一页">›</a>{% else %}<span class="disabled">›</span>{% endif %}
+    </div>
+    {% endif %}
+  </div>
+  {% else %}
+  <div class="empty">
+    <div class="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8 11h6" stroke-linecap="round"/></svg></div>
+    {% if q or selected %}
+    <h3>没有符合条件的结果</h3><p>换一个关键词，或清空筛选条件后重试。</p>
+    <a class="btn btn-outline" href="{{ url_for('assets_list') }}">清空筛选</a>
+    {% else %}
+    <h3>还没有资产记录</h3><p>导入已有的 Excel 工作簿，或手动新增第一件资产。</p>
+    <div class="empty-actions"><a class="btn btn-brand" href="{{ url_for('import_page') }}">导入 Excel 台账</a><a class="btn btn-outline" href="{{ url_for('asset_new') }}">手动新增</a></div>
+    {% endif %}
+  </div>
+  {% endif %}
+</section>
+{% endblock %}
